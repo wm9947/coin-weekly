@@ -1,0 +1,55 @@
+{# 주간 시황 글 템플릿. 문장은 고정이고 숫자만 매주 바뀐다. 필터: pc(부호 있는 %), num(가격), val(단위 붙은 지표 값) #}
+# {{ title }} · {{ env.asof }}
+
+{{ env.asof }} UTC 마감(한국 시각 다음 날 오전 9시) 기준입니다. 점수는 0에 가까울수록 공포, 100에 가까울수록 과열입니다.
+
+## 전체 장세
+
+**{{ env.comp_pct }} ({{ env.zone }})** · 7일 전 {{ env.prev_pct }} ({{ env.prev_zone }})
+
+코인 {{ env.n_scored }}개의 점수를 같은 비중으로 합친 값입니다. 코인별로는 공포 {{ env.n_fear }}개, 약세 {{ env.n_weak }}개, 중립 {{ env.n_mid }}개, 강세 {{ env.n_strong }}개, 과열 {{ env.n_hot }}개입니다.
+
+조사한 코인 {{ env.n_coins }}개 중 {{ env.n_up }}개가 한 주 동안 올랐고, 7일 수익률의 중앙값은 {{ env.med7|pc }}입니다. 가장 많이 오른 코인은 {{ env.best }}({{ env.best7|pc }}), 수익률이 가장 낮은 코인은 {{ env.worst }}({{ env.worst7|pc }})입니다.
+
+## 대표 코인 {{ leaders|length }}개
+
+| | 종합 점수 | 구간 | 7일 전 점수 | 가격(달러) | 7일 | 30일 | 1년 고점 대비 |
+|---|--:|---|--:|--:|--:|--:|--:|
+{% for c in leaders %}{% set r = s[c.sym] %}
+| {{ c.name }} | {{ r.comp_pct }} | {{ r.zone }} | {{ r.prev_pct }} ({{ r.prev_zone }}) | {{ r.level|num }} | {{ r.chg7|pc }} | {{ r.chg30|pc }} | {{ r.dd365|pc }} |
+{% endfor %}
+
+## 조사 코인 전체
+
+| 코인 | 종합 점수 | 구간 | 가격(달러) | 7일 | 30일 | 90일 | 1년 고점 대비 |
+|---|--:|---|--:|--:|--:|--:|--:|
+{% for r in coins %}
+| {{ r.name }}({{ r.sym }}) | {{ "—" if r.comp_pct is none else r.comp_pct }}{{ "\\*" if r.short }} | {{ r.zone }} | {{ r.price|num }} | {{ r.chg7|pc }} | {{ r.chg30|pc }} | {{ r.chg90|pc }} | {{ r.dd365|pc }} |
+{% endfor %}
+
+\* 점수 기록이 3년이 안 되어 점수가 덜 안정적인 코인입니다.
+
+{% for c in [{"sym": "ENV", "name": "시장 전반"}] + leaders %}
+## {{ c.name }} 지표
+
+| 지표 | 현재 | 7일 전 | 백분위 | 구간 | 같은 위치 이후 90일(중앙값) | 상승 비율 |
+|---|--:|--:|--:|---|--:|--:|
+{% for r in indicators if r.market == c.sym %}
+| {{ r.easy }} | {{ r|val }} | {{ r|val("prev") }} | {{ r.pct }} | {{ r.zone }} | {{ r.f90|pc }} | {{ r.w90 }}% |
+{% endfor %}
+
+비교 기준: {{ "비트코인" if c.sym == "ENV" else c.name }} {{ s[c.sym].since }}년 이후 전체 기간의 90일 수익률 중앙값 {{ s[c.sym].base90|pc }}, 상승 비율 {{ s[c.sym].bw90 }}%.
+
+{% endfor %}
+## 점수 구간별 이후 수익률
+
+전체 장세의 수익률은 비트코인 기준입니다. 굵은 글씨가 현재 구간입니다. 같은 상태가 이어진 날은 표본이 겹치므로 독립적인 사례는 시기 수만큼입니다.
+
+| 대상 | 구간 | 날 수 | 시기 수 | 30일 뒤 중앙값 | 90일 뒤 중앙값 | 상승 비율 | 하위 10% | 상위 10% |
+|---|---|--:|--:|--:|--:|--:|--:|--:|
+{% for r in zones %}
+| {{ s[r.market].name }} | {{ "**" ~ r.zone ~ "**" if r.current else r.zone }} | {{ r.days }} | {{ r.episodes }} | {{ r.f30|pc }} | {{ r.f90|pc }} | {{ "—" if r.w90 is none else r.w90 ~ "%" }} | {{ r.p10_90|pc }} | {{ r.p90_90|pc }} |
+{% endfor %}
+
+---
+과거 시세를 정리한 통계이며 매수·매도 권유가 아닙니다.{{ " 이번 주에 받지 못해 뺀 자료: " ~ env.missing ~ "." if env.missing }}
